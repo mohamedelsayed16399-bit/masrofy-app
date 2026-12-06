@@ -170,11 +170,13 @@ function renderGoals(){
   const el=$("goals");
   if(!S.goals.length){el.innerHTML='<p class="muted" style="text-align:center;padding:8px">حطّ هدف تدّخر ليه (موبايل جديد، سفر، طوارئ) وتابع تقدمك.</p>';return}
   el.innerHTML=S.goals.map(g=>{const p=Math.min(100,g.saved/g.target*100),done=g.saved>=g.target;
-    return `<div class="goal${done?" done":""}" data-id="${g.id}"><div class="row sp"><span class="gname">${done?"🏆 ":""}${esc(g.name)}</span><span class="gamt muted">${fmt(g.saved)} / ${fmt(g.target)}</span></div><div class="bar"><i style="width:${p}%;background:${done?"#4ade80":"#14b8a6"}"></i></div><div class="row" style="margin-top:6px;justify-content:flex-end;gap:6px"><button class="gbtn gplus" title="ضيف مبلغ">+</button><button class="gbtn gminus" title="اسحب مبلغ">−</button><button class="gdel" title="احذف الهدف">✕</button></div></div>`}).join("");
+    let dlTxt="";if(g.dl&&!done){const days=Math.ceil((g.dl-Date.now())/864e5);dlTxt=days<0?`<div class="muted" style="font-size:12px;margin-top:4px">⏰ الميعاد عدى من ${(-days).toLocaleString("ar-EG")} يوم — فاضل ${fmt(g.target-g.saved)}</div>`:`<div class="muted" style="font-size:12px;margin-top:4px">⏰ فاضل ${days.toLocaleString("ar-EG")} يوم — محتاج ${fmt(Math.ceil((g.target-g.saved)/Math.max(1,Math.round(days/30))))} كل شهر</div>`}
+    return `<div class="goal${done?" done":""}" data-id="${g.id}"><div class="row sp"><span class="gname">${done?"🏆 ":""}${esc(g.name)}</span><span class="gamt muted">${fmt(g.saved)} / ${fmt(g.target)}</span></div><div class="bar"><i style="width:${p}%;background:${done?"#4ade80":"#14b8a6"}"></i></div>${dlTxt}<div class="row" style="margin-top:6px;justify-content:flex-end;gap:6px"><button class="gbtn gplus" title="ضيف مبلغ">+</button><button class="gbtn gminus" title="اسحب مبلغ">−</button><button class="gdel" title="احذف الهدف">✕</button></div></div>`}).join("");
 }
 $("bGoal").onclick=()=>{const n=prompt("اسم الهدف (مثال: موبايل جديد):");if(!n)return;
   const t=parseFloat(prompt("الهدف كام جنيه؟","1000"));if(!(t>0))return;
-  S.goals.push({id:Date.now()+Math.random(),name:n.trim(),target:Math.round(t),saved:0});save();render();toast("هدف جديد اتضاف 🎯")};
+  const mo=parseFloat(prompt("عايز توصله في كام شهر؟ (اختياري — سيبه فاضي لو مش عايز ميعاد)",""));const dl=mo>0?Date.now()+Math.round(mo)*30*864e5:0;
+  S.goals.push({id:Date.now()+Math.random(),name:n.trim(),target:Math.round(t),saved:0,dl});save();render();toast("هدف جديد اتضاف 🎯")};
 $("goals").onclick=e=>{
   const box=e.target.closest(".goal");if(!box)return;
   const g=S.goals.find(x=>String(x.id)==box.dataset.id);if(!g)return;
