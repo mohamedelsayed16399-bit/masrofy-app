@@ -106,6 +106,12 @@ input[type=date]{color-scheme:dark}
   <button class="go" id="save">حفظ</button>
   <button class="lnk" id="cancel" style="width:100%;margin-top:8px">إلغاء</button>
 </div></div>
+<div class="modal" id="ask"><div class="sheet">
+  <div id="askTitle" style="font-weight:800;font-size:17px;margin-bottom:12px"></div>
+  <div id="askBody"></div>
+  <button class="go" id="askOk">حفظ</button>
+  <button class="lnk" id="askCancel" style="width:100%;margin-top:8px">إلغاء</button>
+</div></div>
 <script>
 const CATS={exp:[["🍔","أكل","#f97316"],["🚌","مواصلات","#3b82f6"],["🏠","سكن","#a855f7"],["🛒","بقالة","#22c55e"],["💡","فواتير","#eab308"],["🎮","ترفيه","#ec4899"],["💊","صحة","#ef4444"],["🐷","توفير","#14b8a6"],["📦","أخرى","#94a3b8"]],inc:[["💼","مرتب","#22c55e"],["💻","شغل حر","#06b6d4"],["🎁","هدية","#ec4899"],["🐷","توفير","#14b8a6"],["📦","أخرى","#94a3b8"]]};
 const AR="٠١٢٣٤٥٦٧٨٩",MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
@@ -118,6 +124,26 @@ if(!Array.isArray(S.tx))S.tx=[];S.budget=+S.budget||0;if(!S.gen||typeof S.gen!="
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 let tT=0;function toast(m,act,fn){$("tmsg").textContent=m;const b=$("tact");b.style.display=act?"":"none";if(act){b.textContent=act;b.onclick=()=>{fn();$("toast").classList.remove("on")}}$("toast").classList.add("on");clearTimeout(tT);tT=setTimeout(()=>$("toast").classList.remove("on"),act?5000:2200)}
 const save=()=>{try{localStorage.setItem("masrofy",JSON.stringify(S))}catch(e){toast("مقدرتش أحفظ. المساحة ممتلئة؟")}};
+// In-page replacement for blocking prompt()/confirm(): native dialogs freeze the
+// renderer (and break in some PWA/WebView contexts), so all asks go through this sheet.
+let askRes=null;
+function askSheet(title,fields,okText){
+  if(askRes)askDone(null);
+  return new Promise(res=>{
+    askRes=res;
+    $("askTitle").textContent=title;
+    $("askBody").innerHTML=(fields||[]).map(f=>`<input id="ask_${f.id}" type="${f.type||"text"}"${f.type=="number"?' inputmode="decimal"':""} placeholder="${esc(f.placeholder||f.label||"")}" value="${esc(f.value??"")}" aria-label="${esc(f.label||"")}">`).join("");
+    $("askOk").textContent=okText||"حفظ";
+    $("ask").classList.add("on");
+    const ins=$("askBody").querySelectorAll("input");
+    ins.forEach(i=>i.onkeydown=e=>{if(e.key=="Enter")$("askOk").click()});
+    if(ins[0])setTimeout(()=>ins[0].focus(),50);
+  });
+}
+function askDone(v){$("ask").classList.remove("on");const r=askRes;askRes=null;if(r)r(v)}
+$("askOk").onclick=()=>{const vals={};$("askBody").querySelectorAll("input").forEach(i=>vals[i.id.slice(4)]=i.value);askDone(vals)};
+$("askCancel").onclick=()=>askDone(null);
+$("ask").onclick=e=>{if(e.target===$("ask"))askDone(null)};
 let flt="all",qs="",editId=null,lastDel=null;
 let cur=new Date();cur.setDate(1);let type="exp",cat=0;
 const key=d=>d.getFullYear()*12+d.getMonth();
@@ -173,17 +199,18 @@ function renderGoals(){
     let dlTxt="";if(g.dl&&!done){const days=Math.ceil((g.dl-Date.now())/864e5);dlTxt=days<0?`<div class="muted" style="font-size:12px;margin-top:4px">⏰ الميعاد عدى من ${(-days).toLocaleString("ar-EG")} يوم — فاضل ${fmt(g.target-g.saved)}</div>`:`<div class="muted" style="font-size:12px;margin-top:4px">⏰ فاضل ${days.toLocaleString("ar-EG")} يوم — محتاج ${fmt(Math.ceil((g.target-g.saved)/Math.max(1,Math.round(days/30))))} كل شهر</div>`}
     return `<div class="goal${done?" done":""}" data-id="${g.id}"><div class="row sp"><span class="gname">${done?"🏆 ":""}${esc(g.name)}</span><span class="gamt muted">${fmt(g.saved)} / ${fmt(g.target)}</span></div><div class="bar"><i style="width:${p}%;background:${done?"#4ade80":"#14b8a6"}"></i></div>${dlTxt}<div class="row" style="margin-top:6px;justify-content:flex-end;gap:6px"><button class="gbtn gplus" title="ضيف مبلغ">+</button><button class="gbtn gminus" title="اسحب مبلغ">−</button><button class="gdel" title="احذف الهدف">✕</button></div></div>`}).join("");
 }
-$("bGoal").onclick=()=>{const n=prompt("اسم الهدف (مثال: موبايل جديد):");if(!n)return;
-  const t=parseFloat(prompt("الهدف كام جنيه؟","1000"));if(!(t>0))return;
-  const mo=parseFloat(prompt("عايز توصله في كام شهر؟ (اختياري — سيبه فاضي لو مش عايز ميعاد)",""));const dl=mo>0?Date.now()+Math.round(mo)*30*864e5:0;
-  S.goals.push({id:Date.now()+Math.random(),name:n.trim(),target:Math.round(t),saved:0,dl});save();render();toast("هدف جديد اتضاف 🎯")};
-$("goals").onclick=e=>{
+$("bGoal").onclick=async()=>{const v=await askSheet("هدف توفير جديد",[{id:"n",label:"اسم الهدف",placeholder:"اسم الهدف (مثال: موبايل جديد)"},{id:"t",label:"الهدف كام جنيه؟",type:"number",placeholder:"الهدف كام جنيه؟",value:"1000"},{id:"mo",label:"في كام شهر؟ (اختياري)",type:"number",placeholder:"عايز توصله في كام شهر؟ (اختياري — سيبه فاضي لو مش عايز ميعاد)"}]);if(!v)return;
+  const n=v.n.trim(),t=parseFloat(v.t);if(!n||!(t>0))return;
+  const mo=parseFloat(v.mo);const dl=mo>0?Date.now()+Math.round(mo)*30*864e5:0;
+  S.goals.push({id:Date.now()+Math.random(),name:n,target:Math.round(t),saved:0,dl});save();render();toast("هدف جديد اتضاف 🎯")};
+$("goals").onclick=async e=>{
   const box=e.target.closest(".goal");if(!box)return;
   const g=S.goals.find(x=>String(x.id)==box.dataset.id);if(!g)return;
-  if(e.target.closest(".gdel")){if(confirm("تحذف هدف «"+g.name+"»؟ (العمليات اللي سجلتها هتفضل في الحساب)")){S.goals=S.goals.filter(x=>x!==g);save();render();toast("الهدف اتحذف")}return}
+  if(e.target.closest(".gdel")){const ok=await askSheet("تحذف هدف «"+g.name+"»؟ (العمليات اللي سجلتها هتفضل في الحساب)",[],"حذف");if(ok!==null){S.goals=S.goals.filter(x=>x!==g);save();render();toast("الهدف اتحذف")}return}
   const plus=e.target.closest(".gplus"),minus=e.target.closest(".gminus");
   if(!plus&&!minus)return;
-  const v=parseFloat(prompt(plus?"هتضيف كام لـ«"+g.name+"»؟":"هتسحب كام من «"+g.name+"»؟","100"));if(!(v>0))return;
+  const vv=await askSheet(plus?"هتضيف كام لـ«"+g.name+"»؟":"هتسحب كام من «"+g.name+"»؟",[{id:"a",label:"المبلغ",type:"number",placeholder:"المبلغ (جنيه)",value:"100"}]);if(!vv)return;
+  const v=parseFloat(vv.a);if(!(v>0))return;
   const amt=Math.round(v*100)/100,now=new Date(),ci=CATS.exp.findIndex(c=>c[1]=="توفير");
   if(plus){g.saved=Math.round((g.saved+amt)*100)/100;S.tx.push({id:Date.now()+Math.random(),type:"exp",c:ci,a:amt,n:"توفير: "+g.name,d:now.getTime(),r:0});toast("اتضاف "+fmt(amt)+" لـ«"+g.name+"» 🐷"+(g.saved>=g.target?" — هدفك كمل! 🏆":""))}
   else{if(v>g.saved){toast("مفيش غير "+fmt(g.saved)+" في الهدف ده");return}g.saved=Math.round((g.saved-amt)*100)/100;S.tx.push({id:Date.now()+Math.random(),type:"inc",c:CATS.inc.findIndex(c=>c[1]=="توفير"),a:amt,n:"سحب من: "+g.name,d:now.getTime(),r:0});toast("اتسحب "+fmt(amt)+" من «"+g.name+"»")}
@@ -215,11 +242,12 @@ $("flt").onclick=e=>{const b=e.target.closest("button");if(!b)return;flt=b.datas
 $("q").oninput=e=>{qs=e.target.value.trim();render()};
 $("bBk").onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="masrofy-backup-"+ds(new Date())+".json";a.click();toast("اتحملت نسخة احتياطية ✓")};
 $("bRs").onclick=()=>$("fRs").click();
-$("fRs").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||!Array.isArray(o.tx))throw 0;
+$("fRs").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const o=JSON.parse(r.result);if(!o||!Array.isArray(o.tx))throw 0;
   const good=o.tx.filter(t=>t&&(t.type=="exp"||t.type=="inc")&&t.a>0&&isFinite(t.d));
-  if(confirm("هتستبدل بياناتك الحالية بـ "+good.length.toLocaleString("ar-EG")+" عملية من النسخة. متأكد؟")){S={tx:good,budget:+o.budget||0,gen:(o.gen&&typeof o.gen=="object")?o.gen:{},goals:Array.isArray(o.goals)?o.goals.filter(g=>g&&g.name&&g.target>0):[]};save();render();toast("اتسترجعت ✓")}}catch(x){toast("الملف ده مش نسخة مصروفي صحيحة")}e.target.value=""};r.readAsText(f)};
+  const ok=await askSheet("هتستبدل بياناتك الحالية بـ "+good.length.toLocaleString("ar-EG")+" عملية من النسخة. متأكد؟",[],"استبدال");
+  if(ok!==null){S={tx:good,budget:+o.budget||0,gen:(o.gen&&typeof o.gen=="object")?o.gen:{},goals:Array.isArray(o.goals)?o.goals.filter(g=>g&&g.name&&g.target>0):[]};save();render();toast("اتسترجعت ✓")}}catch(x){toast("الملف ده مش نسخة مصروفي صحيحة")}e.target.value=""};r.readAsText(f)};
 $("prev").onclick=()=>{cur.setMonth(cur.getMonth()-1);render()};$("next").onclick=()=>{cur.setMonth(cur.getMonth()+1);render()};
-$("bBudget").onclick=()=>{const v=prompt("ميزانية الشهر بالجنيه (صفر لإلغائها):",S.budget||"");if(v!==null){S.budget=Math.max(0,parseFloat(v)||0);save();render()}};
+$("bBudget").onclick=async()=>{const v=await askSheet("ميزانية الشهر بالجنيه (صفر لإلغائها)",[{id:"b",label:"الميزانية",type:"number",placeholder:"الميزانية (جنيه)",value:S.budget||""}]);if(v!==null){S.budget=Math.max(0,parseFloat(v.b)||0);save();render()}};
 $("bCsv").onclick=()=>{const r=["التاريخ,النوع,الفئة,المبلغ,ملاحظة"].concat(S.tx.sort((a,b)=>a.d-b.d).map(t=>[new Date(t.d).toISOString().slice(0,10),t.type=="inc"?"دخل":"مصروف",CATS[t.type][t.c][1],t.a,'"'+t.n.replace(/"/g,'""')+'"'].join(",")));
   const u=URL.createObjectURL(new Blob(["\ufeff"+r.join("\n")],{type:"text/csv"})),a=document.createElement("a");a.href=u;a.download="masrofy.csv";a.click()};
 if(location.search.includes("demo")&&!S.tx.length){const n=Date.now(),D=864e5;
@@ -227,8 +255,12 @@ if(location.search.includes("demo")&&!S.tx.length){const n=Date.now(),D=864e5;
   .forEach(([d,t,c,a,nt],i)=>S.tx.push({id:i,type:t,c,a,n:nt,d:n-d*D}));S.budget=6000}
 function applyRecur(){
   const nk=key(new Date());let added=0;
-  S.tx.filter(t=>t.r).forEach(t=>{const day=new Date(t.d).getDate(),base=new Date(t.d);
-    for(let k=mk(t.d)+1;k<=nk;k++){const gk=t.id+"-"+k;if(S.gen[gk])continue;S.gen[gk]=1;
+  S.tx.filter(t=>t.r).forEach(t=>{const mk0=mk(t.d);if(!isFinite(mk0))return;const day=new Date(t.d).getDate(),base=new Date(t.d);
+    // Bound backfill: at most 50 years per recurring tx and 10000 generated per load,
+    // so a crafted/ancient date in stored or imported data can never spin this loop
+    // (previously unbounded: a min-date entry generated ~3.3M rows and froze the page).
+    const start=Math.max(mk0+1,nk-599);
+    for(let k=start;k<=nk&&added<10000;k++){const gk=t.id+"-"+k;if(S.gen[gk])continue;S.gen[gk]=1;
       const y=Math.floor(k/12),m=k%12,dim=new Date(y,m+1,0).getDate();
       S.tx.push({id:Date.now()+Math.random(),type:t.type,c:t.c,a:t.a,n:t.n,d:new Date(y,m,Math.min(day,dim),base.getHours(),base.getMinutes()).getTime(),g:t.id});added++}});
   if(added){save();setTimeout(()=>toast("🔁 اتضاف "+added.toLocaleString("ar-EG")+" عملية متكررة"),400)}
