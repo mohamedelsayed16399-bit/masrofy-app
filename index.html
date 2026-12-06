@@ -111,6 +111,7 @@ const CATS={exp:[["🍔","أكل","#f97316"],["🚌","مواصلات","#3b82f6"]
 const AR="٠١٢٣٤٥٦٧٨٩",MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString("ar-EG")+" ج";
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 let S;try{S=JSON.parse(localStorage.getItem("masrofy")||"null")}catch(e){}
 S=S||{tx:[],budget:0};
 if(!Array.isArray(S.tx))S.tx=[];S.budget=+S.budget||0;if(!S.gen||typeof S.gen!="object")S.gen={};if(!Array.isArray(S.goals))S.goals=[];
@@ -135,7 +136,7 @@ function render(){
   const L2=L.filter(t=>(flt=="all"||t.type==flt)&&(!qs||((t.n||"")+" "+(CATS[t.type][t.c]||CATS[t.type][0])[1]).includes(qs)));
   $("cnt").textContent=L.length?"· "+L2.length.toLocaleString("ar-EG")+" من "+L.length.toLocaleString("ar-EG"):"";
   $("list").innerHTML=L2.length?L2.map(t=>{const c=CATS[t.type][t.c]||CATS[t.type][0];const dt=new Date(t.d);
-    return `<div class="item" data-id="${t.id}"><div class="ic">${c[0]}</div><div class="t"><b>${c[1]}</b><span class="muted">${t.r||t.g?"🔁 ":""}${t.n?t.n+" · ":""}${dt.getDate().toLocaleString("ar-EG")} ${MN[dt.getMonth()]}</span></div><b class="${t.type=="inc"?"green":"red"}" style="display:flex;gap:4px"><span>${t.type=="inc"?"+":"−"}</span><span>${fmt(t.a)}</span></b><button class="del" data-id="${t.id}">✕</button></div>`}).join(""):'<p class="muted" style="text-align:center;padding:20px">'+(L.length?"مفيش نتايج بالفلتر ده.":'مفيش عمليات. دوس "إضافة".')+'</p>';
+    return `<div class="item" data-id="${t.id}"><div class="ic">${c[0]}</div><div class="t"><b>${c[1]}</b><span class="muted">${t.r||t.g?"🔁 ":""}${t.n?esc(t.n)+" · ":""}${dt.getDate().toLocaleString("ar-EG")} ${MN[dt.getMonth()]}</span></div><b class="${t.type=="inc"?"green":"red"}" style="display:flex;gap:4px"><span>${t.type=="inc"?"+":"−"}</span><span>${fmt(t.a)}</span></b><button class="del" data-id="${t.id}">✕</button></div>`}).join(""):'<p class="muted" style="text-align:center;padding:20px">'+(L.length?"مفيش نتايج بالفلتر ده.":'مفيش عمليات. دوس "إضافة".')+'</p>';
 }
 function insights(inc,exp,k){
   const el=$("ins"),parts=[],now=new Date(),isNow=k==key(now);
@@ -169,7 +170,7 @@ function renderGoals(){
   const el=$("goals");
   if(!S.goals.length){el.innerHTML='<p class="muted" style="text-align:center;padding:8px">حطّ هدف تدّخر ليه (موبايل جديد، سفر، طوارئ) وتابع تقدمك.</p>';return}
   el.innerHTML=S.goals.map(g=>{const p=Math.min(100,g.saved/g.target*100),done=g.saved>=g.target;
-    return `<div class="goal${done?" done":""}" data-id="${g.id}"><div class="row sp"><span class="gname">${done?"🏆 ":""}${g.name}</span><span class="gamt muted">${fmt(g.saved)} / ${fmt(g.target)}</span></div><div class="bar"><i style="width:${p}%;background:${done?"#4ade80":"#14b8a6"}"></i></div><div class="row" style="margin-top:6px;justify-content:flex-end;gap:6px"><button class="gbtn gplus" title="ضيف مبلغ">+</button><button class="gbtn gminus" title="اسحب مبلغ">−</button><button class="gdel" title="احذف الهدف">✕</button></div></div>`}).join("");
+    return `<div class="goal${done?" done":""}" data-id="${g.id}"><div class="row sp"><span class="gname">${done?"🏆 ":""}${esc(g.name)}</span><span class="gamt muted">${fmt(g.saved)} / ${fmt(g.target)}</span></div><div class="bar"><i style="width:${p}%;background:${done?"#4ade80":"#14b8a6"}"></i></div><div class="row" style="margin-top:6px;justify-content:flex-end;gap:6px"><button class="gbtn gplus" title="ضيف مبلغ">+</button><button class="gbtn gminus" title="اسحب مبلغ">−</button><button class="gdel" title="احذف الهدف">✕</button></div></div>`}).join("");
 }
 $("bGoal").onclick=()=>{const n=prompt("اسم الهدف (مثال: موبايل جديد):");if(!n)return;
   const t=parseFloat(prompt("الهدف كام جنيه؟","1000"));if(!(t>0))return;
