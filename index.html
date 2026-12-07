@@ -119,8 +119,9 @@ const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString("ar-EG")+" ج";
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 let S;try{S=JSON.parse(localStorage.getItem("masrofy")||"null")}catch(e){}
-S=S||{tx:[],budget:0};
-if(!Array.isArray(S.tx))S.tx=[];S.budget=+S.budget||0;if(!S.gen||typeof S.gen!="object")S.gen={};if(!Array.isArray(S.goals))S.goals=[];
+if(!S||typeof S!=="object"||Array.isArray(S))S={tx:[],budget:0};
+if(!Array.isArray(S.tx))S.tx=[];else S.tx=S.tx.filter(t=>t&&typeof t==="object"&&isFinite(new Date(t.d).getTime())&&isFinite(+t.a));
+S.budget=+S.budget||0;if(!S.gen||typeof S.gen!="object"||Array.isArray(S.gen))S.gen={};if(!Array.isArray(S.goals))S.goals=[];else S.goals=S.goals.filter(g=>g&&typeof g==="object"&&g.name&&isFinite(+g.target));
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 let tT=0;function toast(m,act,fn){$("tmsg").textContent=m;const b=$("tact");b.style.display=act?"":"none";if(act){b.textContent=act;b.onclick=()=>{fn();$("toast").classList.remove("on")}}$("toast").classList.add("on");clearTimeout(tT);tT=setTimeout(()=>$("toast").classList.remove("on"),act?5000:2200)}
 const save=()=>{try{localStorage.setItem("masrofy",JSON.stringify(S))}catch(e){toast("مقدرتش أحفظ. المساحة ممتلئة؟")}};
