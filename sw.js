@@ -1,5 +1,5 @@
 // service worker لـmasrofy-app — التحديثات توصل للمستخدم على طول، والأوفلاين كامل (الصفحة + الأيقونات)
-const CACHE = 'masrofy-app-v8';
+const CACHE = 'masrofy-app-v9';
 const PREFIX = 'masrofy-app-';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 function isOwnCache(k) { return k.startsWith(PREFIX) && k !== CACHE; }
@@ -21,6 +21,6 @@ self.addEventListener('fetch', (e) => {
   }
   e.respondWith(
     caches.match(req).then((m) => m || fetch(req).then((res) => { const cp = res.clone(); caches.open(CACHE).then((c) => c.put(req, cp).catch(() => {})); return res; }))
-      .catch(() => caches.match('./index.html'))
+      .catch(() => new Response('offline', { status: 504, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
   );
 });
